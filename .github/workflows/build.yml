@@ -1,0 +1,38 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: AutoHotkey und Ahk2Exe laden
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release download v2.0.19 -R AutoHotkey/AutoHotkey -p "AutoHotkey_2.0.19.zip"
+          gh release download Ahk2Exe1.1.37.02a2 -R AutoHotkey/Ahk2Exe -p "Ahk2Exe1.1.37.02a2.zip"
+          Expand-Archive AutoHotkey_2.0.19.zip -DestinationPath ahk
+          Expand-Archive Ahk2Exe1.1.37.02a2.zip -DestinationPath compiler
+
+      - name: EXE bauen
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $compileArgs = "/in anchor-macro.ahk /out dist\anchor-macro.exe /base ahk\AutoHotkey64.exe /silent verbose"
+          Start-Process compiler\Ahk2Exe.exe -ArgumentList $compileArgs -Wait -NoNewWindow
+          if (!(Test-Path dist\anchor-macro.exe)) { throw "Build fehlgeschlagen" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anchor-macro
+          path: dist/anchor-macro.exe
